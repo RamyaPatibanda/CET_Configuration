@@ -1,0 +1,687 @@
+import { useEffect, useMemo, useState } from "react";
+import { FiMenu, FiPlus, FiTrash2, FiUsers, FiCheckSquare } from "react-icons/fi";
+import Button from "../../../components/common/Button/Button";
+import Dialog from "../../../components/common/Dialog/Dialog";
+import Select from "../../../components/common/Select/Select";
+import SearchableSelect from "../../../components/common/SearchableSelect/SearchableSelect";
+import TextBox from "../../../components/common/TextBox/TextBox";
+import ruleConfigurationService from "../services/ruleConfigurationService";
+import "./RuleConditionGrouping.css";
+
+const EMPTY_RULE = {
+  ruleId: 0,
+  ruleName: "",
+  description: "",
+  priority: 1,
+  isActive: true,
+  outcome: {
+    values: [],
+  },
+  conditions: [],
+};
+
+const OPERATORS = {
+  Text: [
+    { value: "Equals", label: "Equals" },
+    { value: "NotEquals", label: "Not Equals" },
+    { value: "Contains", label: "Contains" },
+    { value: "StartsWith", label: "Starts With" },
+  ],
+  Number: [
+    { value: "Equals", label: "Equals" },
+    { value: "NotEquals", label: "Not Equals" },
+    { value: "GreaterThan", label: "Greater Than" },
+    { value: "LessThan", label: "Less Than" },
+    { value: "GreaterThanOrEqual", label: "Greater Than or Equal" },
+    { value: "LessThanOrEqual", label: "Less Than or Equal" },
+  ],
+  Date: [
+    { value: "Equals", label: "Equals" },
+    { value: "Before", label: "Before" },
+    { value: "After", label: "After" },
+  ],
+  Boolean: [{ value: "Equals", label: "Equals" }],
+};
+
+const LOGICAL_OPTIONS = [
+  { value: "AND", label: "AND" },
+  { value: "OR", label: "OR" },
+];
+
+const GROUP_COLORS = ["blue", "violet", "teal", "amber", "rose", "indigo"];
+
+const optionsForType = (type) => OPERATORS[type] || OPERATORS.Text;
+
+const getResponseItems = (response) =>
+  Array.isArray(response) ? response : response?.data || [];
+
+function createCondition(groupPath = []) {
+  return {
+    id: `condition-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+    groupPath,
+    fieldId: "",
+    conditionLogicalOperator: "AND",
+    operator: "Equals",
+    value: "",
+  };
+}
+
+function toRows(conditions) {
+  if (!conditions?.length) {
+    return [];
+  }
+
+  return [...conditions]
+    .sort(
+      (a, b) =>
+        (a.groupOrder ?? 1) - (b.groupOrder ?? 1) ||
+        (a.conditionOrder ?? 1) - (b.conditionOrder ?? 1)
+    )
+    .map((condition, index) => ({
+      id: `condition-${condition.fieldId}-${condition.conditionOrder}-${index}`,
+      groupPath: condition.groupPath
+        ? String(condition.groupPath).split("/").filter(Boolean)
+        : condition.groupPathArray || (condition.groupOrder ? [`group-${condition.groupOrder}`] : []),
+      fieldId: condition.fieldId,
+      conditionLogicalOperator:
+        condition.conditionLogicalOperator ||
+        condition.logicalOperator ||
+        "AND",
+      operator: condition.operator || "Equals",
+      value: condition.value || "",
+    }));
+}
+
+function RuleForm({
+  open,
+  rule,
+  nextRuleId,
+  saving,
+  onClose,
+  onSave,
+}) {
+  const [form, setForm] = useState(EMPTY_RULE);
+  const [rows, setRows] = useState([]);
+  const [fields, setFields] = useState([]);
+  const [loadingFields, setLoadingFields] = useState(false);
+  const [error, setError] = useState("");
+  const [selectedRows, setSelectedRows] = useState([]);
+  const [draggedRow, setDraggedRow] = useState(null);
+
+  useEffect(() => {
+    if (!open) {
+      return;
+    }
+
+    setForm(
+      rule
+        ? {
+            ...EMPTY_RULE,
+            ...rule,
+          }
+        : { ...EMPTY_RULE, ruleId: nextRuleId }
+    );
+    setRows(rule ? toRows(rule.conditions) : []);
+    setSelectedRows([]);
+    setError("");
+
+    const loadConfiguration = async () => {
+      try {
+        setLoadingFields(true);
+        const fieldsResponse = await ruleConfigurationService.getFields(true);
+        setFields(getResponseItems(fieldsResponse));
+      } catch (loadError) {
+        setError(loadError.message || "Unable to load rule configuration options.");
+      } finally {
+        setLoadingFields(false);
+      }
+    };
+
+    loadConfiguration();
+  }, [open, rule, nextRuleId]);
+
+  const update = (name, value) => {
+    setForm((current) => ({
+      ...current,
+      [name]: value,
+    }));
+  };
+
+  const addRow = () => {
+    setRows((current) => [...current, createCondition()]);
+    setError("");
+  };
+
+  const removeRow = (rowId) => {
+    setRows((current) => current.filter((row) => row.id !== rowId));
+    setSelectedRows((current) =>
+      current.filter((id) => id !== rowId)
+    );
+  };
+
+  const updateRow = (rowId, name, value) => {
+    setRows((current) =>
+      current.map((row) =>
+        row.id === rowId ? { ...row, [name]: value } : row
+      )
+    );
+    setError("");
+  };
+
+  const changeField = (rowId, value) => {
+    const field = fields.find(
+      (item) => String(item.fieldId) === String(value)
+    );
+    const firstOperator =
+      optionsForType(field?.fieldType)[0]?.value || "Equals";
+
+    setRows((current) =>
+      current.map((row) =>
+        row.id === rowId
+          ? {
+              ...row,
+              fieldId: value,
+              operator: firstOperator,
+              value: "",
+            }
+          : row
+      )
+    );
+    setError("");
+  };
+
+  const toggleSelected = (rowId) => {
+    setSelectedRows((current) =>
+      current.includes(rowId)
+        ? current.filter((id) => id !== rowId)
+        : [...current, rowId]
+    );
+    setError("");
+  };
+
+  const selectAll = () =>
+    setSelectedRows((current) =>
+      current.length === rows.length
+        ? []
+        : rows.map((row) => row.id)
+    );
+
+  const groupSelected = () => {
+    if (selectedRows.length < 2) {
+      setError("Select at least two conditions to create a group.");
+      return;
+    }
+
+    setRows((current) => {
+      const selectedSet = new Set(selectedRows);
+      const selectedIndexes = current
+        .map((row, index) => (selectedSet.has(row.id) ? index : -1))
+        .filter((index) => index >= 0)
+        .sort((a, b) => a - b);
+
+      if (selectedIndexes.length < 2) {
+        setError("Select at least two conditions to create a group.");
+        return current;
+      }
+
+      const start = selectedIndexes[0];
+      const end = selectedIndexes[selectedIndexes.length - 1];
+      const rangeRows = current.slice(start, end + 1);
+
+      // Clear a previous validation message only after we know that a
+      // grouping attempt is being made.
+      setError("");
+
+      const groupsInRange = new Map();
+      current.forEach((row, index) => {
+        (row.groupPath || []).forEach((groupId, depth) => {
+          if (index >= start && index <= end) {
+            if (!groupsInRange.has(groupId)) {
+              groupsInRange.set(groupId, { start: index, end: index, depth });
+            } else {
+              const group = groupsInRange.get(groupId);
+              group.start = Math.min(group.start, index);
+              group.end = Math.max(group.end, index);
+            }
+          }
+        });
+      });
+
+      // Never create a group that cuts through an existing group. An
+      // existing nested group must be completely inside the new range.
+      for (const [groupId, range] of groupsInRange) {
+        const fullIndexes = current
+          .map((row, index) => (row.groupPath || []).includes(groupId) ? index : -1)
+          .filter((index) => index >= 0);
+
+        const fullStart = fullIndexes[0];
+        const fullEnd = fullIndexes[fullIndexes.length - 1];
+
+        if (fullStart < start || fullEnd > end) {
+          setError("The selected range cuts through an existing group. Select the complete group or start/end outside it.");
+          return current;
+        }
+      }
+
+      // Do not create a duplicate group when the complete selected range is
+      // already covered by the same existing group.
+      const commonGroups = (rangeRows[0].groupPath || []).filter((groupId) =>
+        rangeRows.every((row) => (row.groupPath || []).includes(groupId))
+      );
+
+      if (commonGroups.length) {
+        setError("The selected conditions are already in the same group.");
+        return current;
+      }
+
+      // A new parent group is valid only when the selected range contains
+      // complete existing groups. This supports:
+      // ((A AND B) OR (D OR C))
+      // while preventing malformed overlapping groups.
+      const groupId = `group-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+
+      return current.map((row, index) => {
+        if (index < start || index > end) return row;
+
+        const path = Array.isArray(row.groupPath) ? row.groupPath : [];
+        return { ...row, groupPath: [...path, groupId] };
+      });
+    });
+
+    setSelectedRows([]);
+  };
+
+  const ungroupSelected = () => {
+    if (!selectedRows.length) {
+      setError("Select at least one condition to ungroup.");
+      return;
+    }
+    setRows((current) => {
+      const selected = current.filter((row) => selectedRows.includes(row.id));
+      const groups = [...new Set(selected.flatMap((row) => row.groupPath || []))];
+      if (!groups.length) {
+        setError("Select a condition that belongs to a group before ungrouping.");
+        return current;
+      }
+      const depth = new Map();
+      current.forEach((row) => (row.groupPath || []).forEach((id, d) => depth.set(id, Math.max(depth.get(id) ?? -1, d))));
+      const target = groups.sort((a, b) => (depth.get(b) ?? 0) - (depth.get(a) ?? 0))[0];
+      return current.map((row) => ({ ...row, groupPath: (row.groupPath || []).filter((id) => id !== target) }));
+    });
+    setSelectedRows([]);
+    setError("");
+  };
+
+  const moveRow = (targetId) => {
+    if (!draggedRow || draggedRow === targetId) {
+      return;
+    }
+
+    setRows((current) => {
+      const next = [...current];
+      const sourceIndex = next.findIndex(
+        (row) => row.id === draggedRow
+      );
+      const targetIndex = next.findIndex(
+        (row) => row.id === targetId
+      );
+
+      if (sourceIndex < 0 || targetIndex < 0) {
+        return current;
+      }
+
+      const [moved] = next.splice(sourceIndex, 1);
+      next.splice(targetIndex, 0, moved);
+      return next;
+    });
+
+    setDraggedRow(null);
+  };
+
+  const groupRanges = useMemo(() => {
+    const groups = new Map();
+    rows.forEach((row, index) => (row.groupPath || []).forEach((groupId, depth) => {
+      const existing = groups.get(groupId);
+      groups.set(groupId, existing ? { ...existing, start: Math.min(existing.start, index), end: Math.max(existing.end, index) } : { start: index, end: index, depth });
+    }));
+    return groups;
+  }, [rows]);
+
+  const getGroupMarkers = (rowIndex, row) => (row.groupPath || []).map((groupId, depth) => {
+    const range = groupRanges.get(groupId);
+    return range ? { groupId, depth, start: range.start === rowIndex, end: range.end === rowIndex } : null;
+  }).filter(Boolean);
+
+  const getGroupColor = (depth) => GROUP_COLORS[depth % GROUP_COLORS.length];
+
+  const handleSubmit = async (event) => {
+    event.preventDefault();
+
+    if (!form.ruleName.trim()) {
+      setError("Rule name is required.");
+      return;
+    }
+
+    if (!rows.length) {
+      setError("Add at least one condition.");
+      return;
+    }
+
+    const conditions = [];
+    let groupOrder = 0;
+    let previousGroupKey = null;
+
+    for (let index = 0; index < rows.length; index += 1) {
+      const row = rows[index];
+
+      if (
+        !row.fieldId ||
+        !row.operator ||
+        !String(row.value).trim()
+      ) {
+        setError("Complete every condition before saving.");
+        return;
+      }
+
+      const currentGroupKey =
+        row.groupId || `ungrouped-${row.id}`;
+
+      if (currentGroupKey !== previousGroupKey) {
+        groupOrder += 1;
+        previousGroupKey = currentGroupKey;
+      }
+
+      conditions.push({
+        fieldId: Number(row.fieldId),
+        conditionLogicalOperator: (
+          row.conditionLogicalOperator || "AND"
+        ).toUpperCase(),
+        operator: row.operator,
+        value: row.value,
+        conditionOrder: index + 1,
+        groupOrder,
+        groupPath: (row.groupPath || []).join("/"),
+      });
+    }
+
+    setError("");
+
+    await onSave({
+      ...form,
+      priority: Number(form.priority || 1),
+      outcome: { values: [] },
+      conditions,
+    });
+  };
+
+  return (
+    <Dialog
+      open={open}
+      title={rule ? "Edit Rule" : "Create Rule"}
+      className="rule-dialog"
+      onClose={saving ? undefined : onClose}
+      footer={
+        <>
+          <Button
+            variant="secondary"
+            onClick={onClose}
+            disabled={saving}
+          >
+            Cancel
+          </Button>
+          <Button
+            type="submit"
+            form="rule-form"
+            disabled={saving || loadingFields}
+          >
+            {saving
+              ? "Saving..."
+              : rule
+                ? "Update Rule"
+                : "Create Rule"}
+          </Button>
+        </>
+      }
+    >
+      <form
+        id="rule-form"
+        className="rule-form"
+        onSubmit={handleSubmit}
+      >
+        {error && <div className="rule-form-error">{error}</div>}
+
+        <div className="rule-form-grid">
+          <TextBox
+            name="ruleName"
+            label="Rule Name"
+            value={form.ruleName}
+            required
+            disabled={saving}
+            onChange={(event) =>
+              update("ruleName", event.target.value)
+            }
+          />
+          <TextBox
+            name="description"
+            label="Description"
+            value={form.description}
+            disabled={saving}
+            onChange={(event) =>
+              update("description", event.target.value)
+            }
+          />
+          <div className="conditions-header">
+          <div className="conditions-header-copy">
+            <span className="conditions-kicker">Rule logic</span>
+            <h3>Conditions</h3>
+            <p>
+              Build the rule using fields, operators and values. Use AND / OR
+              between conditions and group related conditions when needed.
+            </p>
+          </div>
+</div>
+          <div className="condition-toolbar-actions">
+            <Button type="button" variant="secondary" className="condition-tool-button" onClick={groupSelected} disabled={selectedRows.length < 2} title="Group selected conditions">
+              <FiUsers size={13} /><span>Group</span>
+              {selectedRows.length > 1 && <span className="condition-tool-count">{selectedRows.length}</span>}
+            </Button>
+            <Button type="button" variant="secondary" className="condition-tool-button" onClick={ungroupSelected} disabled={!selectedRows.length} title="Ungroup selected conditions">
+              <FiMenu size={13} /><span>Ungroup</span>
+            </Button>
+            <Button type="button" variant="secondary" className="condition-tool-button condition-add-button" onClick={addRow} title="Add a condition">
+              <FiPlus size={13} /><span>Add condition</span>
+            </Button>
+          </div>
+</div>
+        <div className="condition-selection-note">
+          {selectedRows.length
+            ? `${selectedRows.length} condition${selectedRows.length === 1 ? "" : "s"} selected for grouping`
+            : "Select two or more rows to group them. Drag the handle to rearrange conditions."}
+        </div>
+
+        <div className="condition-single-table-wrapper">
+          <table className="condition-single-table">
+            <colgroup>
+              <col className="condition-col-check" />
+              <col className="condition-col-group" />
+              <col className="condition-col-drag" />
+              <col className="condition-col-field" />
+              <col className="condition-col-operator" />
+              <col className="condition-col-value" />
+              <col className="condition-col-logic" />
+              <col className="condition-col-action" />
+            </colgroup>
+            <thead>
+              <tr>
+                <th className="condition-check-column">
+                  <input
+                    type="checkbox"
+                    checked={
+                      rows.length > 0 &&
+                      selectedRows.length === rows.length
+                    }
+                    onChange={selectAll}
+                    aria-label="Select all conditions"
+                  />
+                </th>
+                <th className="condition-brace-column">Group</th>
+                <th className="condition-drag-column" />
+                <th>Field</th>
+                <th>Operator</th>
+                <th>Value</th>
+                <th>Logic</th>
+                <th className="condition-action-column" />
+              </tr>
+            </thead>
+
+            <tbody>
+              {rows.map((row, rowIndex) => {
+                const field = fields.find(
+                  (item) =>
+                    String(item.fieldId) === String(row.fieldId)
+                );
+                const operators = optionsForType(field?.fieldType);
+                const groupMarkers = getGroupMarkers(rowIndex, row);
+                const isSelected = selectedRows.includes(row.id);
+
+                return (
+                  <tr
+                    key={row.id}
+                    draggable
+                    onDragStart={() => setDraggedRow(row.id)}
+                    onDragOver={(event) => event.preventDefault()}
+                    onDrop={() => moveRow(row.id)}
+                    className={
+                      isSelected
+                        ? "condition-row-selected"
+                        : ""
+                    }
+                  >
+                    <td>
+                      <input
+                        type="checkbox"
+                        checked={isSelected}
+                        onChange={() => toggleSelected(row.id)}
+                        aria-label="Select condition"
+                      />
+                    </td>
+
+                    <td>
+                      <span className="condition-group-braces" aria-hidden="true">
+                        {groupMarkers.map((marker) => (
+                          <span
+                            key={marker.groupId}
+                            className={"condition-group-brace " + getGroupColor(marker.depth)}
+                          >
+                            {marker.start ? "(" : marker.end ? ")" : ""}
+                          </span>
+                        ))}
+                      </span>
+                    </td>
+
+                    <td className="condition-drag-cell">
+                      <span className="condition-drag-handle" title="Drag to rearrange">
+                        <FiMenu size={16} />
+                      </span>
+                    </td>
+
+                    <td>
+                      <SearchableSelect
+                        value={row.fieldId}
+                        options={fields.map((item) => ({
+                          value: item.fieldId,
+                          label: item.displayName,
+                        }))}
+                        placeholder={
+                          loadingFields
+                            ? "Loading fields..."
+                            : "Select field"
+                        }
+                        disabled={loadingFields}
+                        onChange={(value) =>
+                          changeField(row.id, value)
+                        }
+                      />
+                    </td>
+
+                    <td>
+                      <Select
+                        value={row.operator}
+                        options={operators}
+                        onChange={(event) =>
+                          updateRow(
+                            row.id,
+                            "operator",
+                            event.target.value
+                          )
+                        }
+                      />
+                    </td>
+
+                    <td>
+                      <TextBox
+                        value={row.value}
+                        placeholder="Enter value"
+                        onChange={(event) =>
+                          updateRow(
+                            row.id,
+                            "value",
+                            event.target.value
+                          )
+                        }
+                      />
+                    </td>
+
+                    <td>
+                      <Select
+                        value={row.conditionLogicalOperator}
+                        options={LOGICAL_OPTIONS}
+                        onChange={(event) =>
+                          updateRow(
+                            row.id,
+                            "conditionLogicalOperator",
+                            event.target.value
+                          )
+                        }
+                      />
+                    </td>
+
+                    <td className="condition-action-cell">
+                      <button
+                        type="button"
+                        className="condition-remove"
+                        title="Delete condition"
+                        aria-label="Delete condition"
+                        onClick={() => removeRow(row.id)}
+                      >
+                        <FiTrash2 />
+                      </button>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+
+          {!rows.length && (
+            <div className="condition-empty">
+              <div className="condition-empty-icon"><FiCheckSquare size={20} /></div>
+              <div className="condition-empty-content">
+                <strong>No conditions added</strong>
+                <span>Start by adding a condition to define when this rule should match.</span>
+              </div>
+              <Button type="button" variant="secondary" className="condition-empty-action" onClick={addRow}>
+                <FiPlus size={13} /> Add condition
+              </Button>
+            </div>
+          )}
+        </div>
+
+      </form>
+    </Dialog>
+  );
+
+}
+
+
+export default RuleForm;
