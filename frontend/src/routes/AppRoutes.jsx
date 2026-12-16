@@ -83,7 +83,7 @@ function Overview() {
   };
 
   return (
-    <div className="workspace-page">
+    <div className="workspace-page overview-page">
       <div className="workspace-hero">
         <div>
           <div className="page-eyebrow">CET PLATFORM</div>

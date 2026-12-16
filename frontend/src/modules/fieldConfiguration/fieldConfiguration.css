@@ -1,6 +1,6 @@
 .field-configuration-page {
-  padding:30px;
-  max-width:1500px;
+  padding:20px;
+  /* max-width:1500px; */
   margin:0 auto;
 }
 .field-page-header {
@@ -11,7 +11,7 @@
   margin-bottom:24px;
 }
 .field-page-header h1 {
-  margin:0 0 6px;
+  margin:0;
   color:#1a2437;
   font-size:27px;
   letter-spacing:-.035em;
@@ -71,17 +71,18 @@
   padding:15px 18px;
   border-bottom:1px solid rgba(139,153,176,.12);
   text-align:left;
-  font-size:13px;
+  font-size:11px;
 }
 .field-table th {
   color:#78859a;
   background:rgba(244,247,251,.56);
-  font-size:11px;
+  font-size:9px;
   font-weight:800;
   letter-spacing:.05em;
   text-transform:uppercase;
 }
 .field-table td {
+  padding:12px;
   color:#46536a;
 }
 .field-table tbody tr {

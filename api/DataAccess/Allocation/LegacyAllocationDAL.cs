@@ -107,10 +107,8 @@ public sealed class LegacyAllocationDAL
                         var vacancyType = specialVacancy?.VacancyType ?? string.Empty;
                         var vacancySource = specialVacancy?.VacancySource ?? string.Empty;
 
-                        if (specialVacancy is not null)
-                            vacancy = specialVacancy.Value.Vacancy;
-
-                        if (string.IsNullOrWhiteSpace(allocatedType) || vacancy <= 0)
+                        if (string.IsNullOrWhiteSpace(allocatedType) || specialVacancy is null ||
+                            vacancy <= 0 || specialVacancy.Value.Vacancy <= 0)
                             continue;
 
                         // Defence conversion is intentionally isolated in its own
@@ -147,7 +145,10 @@ public sealed class LegacyAllocationDAL
                             await DeactivateAllocationAsync(connection, transaction, existing.AllocationId, cancellationToken);
                         }
 
-                        var seqId = allocationRule.SequenceId > 0 ? allocationRule.SequenceId : allocationRule.DisplayOrder;
+                        var seqId = allocatedType.Equals("Gen", StringComparison.OrdinalIgnoreCase)
+                            ? (vacancyRow.CategoryId == 1 ? 1 : 3)
+                            : (vacancyRow.CategoryId == 1 ? 2 : 4);
+                        allocationRule.SequenceId = seqId;
                         var inserted = await InsertAllocationAsync(
                             connection, transaction, candidate, preference, vacancyType, vacancyRow,
                             allocatedType, seqId, cancellationToken);
@@ -483,9 +484,6 @@ public sealed class LegacyAllocationDAL
         IReadOnlyDictionary<string, IReadOnlyList<AllocationRule>> ruleGroups,
         CancellationToken cancellationToken)
     {
-        if (currentVacancy != 0)
-            return null;
-
         if (!ruleGroups.TryGetValue(AllocationConfiguration.Step0SeatDistribution, out var rules) ||
             rules.Count == 0)
             return null;
@@ -621,7 +619,9 @@ public sealed class LegacyAllocationDAL
         IReadOnlyDictionary<string, IReadOnlyList<AllocationRule>> ruleGroups,
         CancellationToken cancellationToken)
     {
-        if (!string.IsNullOrWhiteSpace(allocation.OriginalAllocatedType))
+        if (string.Equals(allocation.OriginalAllocatedType, "PH", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(allocation.OriginalAllocatedType, "Def", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(allocation.OriginalAllocatedType, "Orp", StringComparison.OrdinalIgnoreCase))
         {
             var vacancySource = "Allocation_SeatDistribution_PH";
             if (!string.IsNullOrWhiteSpace(vacancySource))

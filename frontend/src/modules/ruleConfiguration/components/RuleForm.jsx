@@ -121,7 +121,7 @@ function RuleForm({
           }
         : { ...EMPTY_RULE, ruleId: nextRuleId }
     );
-    setRows(rule ? toRows(rule.conditions) : []);
+    setRows(rule ? toRows(rule.conditions) : [createCondition()]);
     setSelectedRows([]);
     setError("");
 
@@ -406,10 +406,23 @@ function RuleForm({
 
     setError("");
 
+    let outcome = rule?.outcome || {};
+    if (rule?.outcomeJson) {
+      try { outcome = JSON.parse(rule.outcomeJson); } catch { outcome = {}; }
+    }
+    const savedOutcome = {
+      ...outcome,
+      values: outcome.values || outcome.Values || [],
+      allocatedType: outcome.allocatedType || outcome.AllocatedType || "",
+      vacancyType: outcome.vacancyType || outcome.VacancyType || "",
+    };
+    delete savedOutcome.Values;
+    delete savedOutcome.AllocatedType;
+    delete savedOutcome.VacancyType;
     await onSave({
       ...form,
       priority: Number(form.priority || 1),
-      outcome: { values: [] },
+      outcome: savedOutcome,
       conditions,
     });
   };
@@ -557,7 +570,7 @@ function RuleForm({
                         : ""
                     }
                   >
-                    <td>
+                    <td className="condition-check-cell">
                       <input
                         type="checkbox"
                         checked={isSelected}

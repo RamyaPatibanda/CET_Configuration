@@ -1,6 +1,6 @@
 .rule-configuration-page {
-  padding:30px;
-  max-width:1500px;
+  padding:20px;
+  /* max-width:1500px; */
   margin:0 auto;
 }
 .rule-configuration-page {
@@ -25,7 +25,7 @@
   gap: 24px;
 }
 .rule-page-header h1 {
-  margin: 5px 0 7px;
+  margin: 0;
   color: #182236;
   font-size: 28px;
   letter-spacing: -0.035em;
@@ -102,10 +102,14 @@
 .rule-table th {
   color: #7d899b;
   background: rgba(249, 251, 253, 0.52);
-  font-size: 10px;
+  font-size: 9px;
   font-weight: 800;
   letter-spacing: 0.08em;
   text-transform: uppercase;
+}
+.rule-table td {
+  padding: 12px;
+  font-size: 11px;
 }
 .rule-table tbody tr {
   transition: background 0.16s, opacity 0.16s;
@@ -145,7 +149,7 @@
 }
 .rule-name-cell strong {
   color: #24324a;
-  font-size: 12px;
+  font-size: 11px;
 }
 .rule-name-cell span {
   display: none;

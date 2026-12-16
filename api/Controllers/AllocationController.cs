@@ -432,6 +432,21 @@ public sealed class AllocationController : ControllerBase
             return PreparedAllocation.Fail(ex.Message);
         }
 
+        if (!allowIncompleteDraft && string.Equals(step.Code, AllocationConfiguration.Step0, StringComparison.OrdinalIgnoreCase))
+        {
+            var invalidSeatRules = builtRuleGroups[AllocationConfiguration.Step0AllocationTypeSequence]
+                .Where(rule => !string.Equals(rule.AllocatedType, "Gen", StringComparison.OrdinalIgnoreCase)
+                            && !string.Equals(rule.AllocatedType, "Fem", StringComparison.OrdinalIgnoreCase))
+                .Select(rule => rule.Code).ToList();
+            if (invalidSeatRules.Count > 0)
+                return PreparedAllocation.Fail($"Set the allocation type outcome to Gen or Fem for: {string.Join(", ", invalidSeatRules)}.");
+            var invalidVacancyRules = builtRuleGroups[AllocationConfiguration.Step0SeatDistribution]
+                .Where(rule => !new[] { "PH", "Def", "Orp" }.Contains(rule.VacancyType, StringComparer.OrdinalIgnoreCase))
+                .Select(rule => rule.Code).ToList();
+            if (invalidVacancyRules.Count > 0)
+                return PreparedAllocation.Fail($"Set the special vacancy outcome to PH, Def, or Orp for: {string.Join(", ", invalidVacancyRules)}.");
+        }
+
 prepared:
         var run = new AllocationRun
         {
