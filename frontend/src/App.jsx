@@ -60,6 +60,7 @@ function AuthenticatedWorkspace({ onLogout }) {
     <div className="app-shell"><Sidebar/><section className="app-main">
       <header className="app-header glass-header"><div><div className="header-kicker">CONFIGURATION WORKSPACE</div></div><div className="header-actions" data-tour="header-actions"><button type="button" className="user-pill user-profile-button" title="Change your password" onClick={openPassword}><span className="user-avatar">{(user?.displayName || user?.username || "U").charAt(0).toUpperCase()}</span><span>{user?.displayName || user?.username || "User"}</span></button><button type="button" className="icon-button application-tour-trigger" title="Application tour" aria-label="Application tour" data-tour="tour-trigger" onClick={() => setTourOpen(true)}><FiPlayCircle size={20}/></button><button type="button" className="icon-button logout-icon" title="Logout" aria-label="Logout" data-tour="logout" onClick={handleLogout}><FiPower size={20}/></button></div></header>
       <main className="app-content"><AppRoutes authenticated /></main>
+      <footer className="app-footer">© {new Date().getFullYear()} Talisma Corporation Private Limited. All rights reserved.</footer>
       <ApplicationTour open={tourOpen} onClose={() => setTourOpen(false)} />
       {passwordOpen && (
         <div className="password-modal-backdrop" role="presentation">

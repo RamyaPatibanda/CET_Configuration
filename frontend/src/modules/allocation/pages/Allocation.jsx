@@ -119,7 +119,7 @@ function Allocation() {
                 STEP_0_ALLOCATION_TYPE_SEQUENCE: "allocationTypeSequenceRules",
               };
               const key = historyKeyByGroup[group.type];
-              const legacyRules = group.type === "STEP_0_ALLOCATION_TYPE_SEQUENCE"
+              const legacyRules = group.type === "STEP_0_ALLOCATION_TYPE_SEQUENCE" && !savedGroups.allocationTypeSequenceRules
                 ? [
                     ...(savedGroups.allocationTypeRules || []),
                     ...(savedGroups.sequenceRules || [])
@@ -167,7 +167,7 @@ function Allocation() {
               savedReport = null;
             }
           }
-          setResult(savedReport ? { run: existingRun, report: savedReport, decisions: [], stages: savedReport.stages || [] } : null);
+          setResult(savedReport ? { run: existingRun, report: savedReport, decisions: [], decisionsUnavailable: true, stages: savedReport.stages || [] } : null);
           setMessage(existingRun.status === "Draft"
             ? "Draft loaded in edit mode. Update the configuration and run when ready."
             : savedReport

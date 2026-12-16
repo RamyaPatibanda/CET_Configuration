@@ -252,6 +252,7 @@ BEGIN
             CONSTRAINT DF_tblRuleBranch_tConditionsJson DEFAULT (N'[]'),
         tOutcomeJson      NVARCHAR(MAX) NOT NULL
             CONSTRAINT DF_tblRuleBranch_tOutcomeJson DEFAULT (N'{}'),
+        tDecisionAreaCode NVARCHAR(100) NULL,
         dtCreatedDate     DATETIME NOT NULL
             CONSTRAINT DF_tblRuleBranch_dtCreatedDate DEFAULT (GETDATE()),
         dtModifiedDate    DATETIME NULL,

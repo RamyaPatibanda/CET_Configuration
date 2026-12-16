@@ -120,11 +120,13 @@ public sealed class RuleEvaluator : IRuleEvaluator
         return condition.Operator.ToUpperInvariant() switch
         {
             "EQUALS" or "=" => string.Equals(actual, condition.Value, StringComparison.OrdinalIgnoreCase),
-            "NOT_EQUALS" or "!=" => !string.Equals(actual, condition.Value, StringComparison.OrdinalIgnoreCase),
-            "GREATER_THAN" or ">" => CompareNumbers(actual, condition.Value, (a, b) => a > b),
-            "GREATER_THAN_OR_EQUAL" or ">=" => CompareNumbers(actual, condition.Value, (a, b) => a >= b),
-            "LESS_THAN" or "<" => CompareNumbers(actual, condition.Value, (a, b) => a < b),
-            "LESS_THAN_OR_EQUAL" or "<=" => CompareNumbers(actual, condition.Value, (a, b) => a <= b),
+            "NOT_EQUALS" or "NOTEQUALS" or "!=" => actual is not null && !string.Equals(actual, condition.Value, StringComparison.OrdinalIgnoreCase),
+            "CONTAINS" => actual?.Contains(condition.Value, StringComparison.OrdinalIgnoreCase) == true,
+            "STARTSWITH" => actual?.StartsWith(condition.Value, StringComparison.OrdinalIgnoreCase) == true,
+            "GREATER_THAN" or "GREATERTHAN" or ">" => CompareNumbers(actual, condition.Value, (a, b) => a > b),
+            "GREATER_THAN_OR_EQUAL" or "GREATERTHANOREQUAL" or ">=" => CompareNumbers(actual, condition.Value, (a, b) => a >= b),
+            "LESS_THAN" or "LESSTHAN" or "<" => CompareNumbers(actual, condition.Value, (a, b) => a < b),
+            "LESS_THAN_OR_EQUAL" or "LESSTHANOREQUAL" or "<=" => CompareNumbers(actual, condition.Value, (a, b) => a <= b),
             _ => false
         };
     }
